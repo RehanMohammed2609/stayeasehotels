@@ -11,3 +11,5 @@
 .staycoin-redeem{padding:12px 14px;border:1px solid #eadcae;background:#fffaf0;border-radius:11px;margin-top:14px;display:grid;gap:6px;font-size:13px}.staycoin-redeem label{display:flex;align-items:center;gap:8px;font-weight:650}.staycoin-redeem small{padding-left:24px}
 
 .chat-message.own{margin-left:auto;background:#eaf6ee;border-color:#d5eadb}.chat-message.own .role-label{background:#dcefe2;color:#285b39}
+
+.offer-tag{background:#fff0df;color:#9a4b00;border:1px solid #f1c48d;margin-right:6px}

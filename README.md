@@ -26,8 +26,9 @@ The migration is additive and non-destructive. It does not drop tables or delete
 3. Open `supabase-consolidated-migration.sql` from this package.
 4. Copy the entire file into the SQL Editor.
 5. Run it once and wait for the transaction to finish successfully.
-6. If it reports that the administrator Auth user is missing, create/sign up that account in Supabase Auth and run the migration again.
-7. Confirm that the `profiles` row for that Auth user has role `admin`.
+6. Open `restore-hotels-and-offers.sql` in a second SQL Editor query, copy the entire file and run it. This restores the original six hotels, 24 room types, amenity mappings and promotional discounts.
+7. If the first migration reports that the administrator Auth user is missing, create/sign up that account in Supabase Auth and rerun the consolidated migration before running the catalogue restoration script.
+8. Confirm that the `profiles` row for that Auth user has role `admin`.
 
 The migration:
 - Adds booking price/discount/StayCoins fields and a calculated nights field.
@@ -106,3 +107,7 @@ The important updated files are:
 - Payment processing is not present in the supplied project. Admin revenue figures are **booking values**, not proof of money collected.
 - Automatic daily completion uses `pg_cron` when available. If that extension is unavailable, the database refresh function runs when the customer opens My Bookings or an authorized management dashboard.
 - The source project contains no live credentials or seeded database dump, so real account permissions, existing data compatibility, Realtime behavior and actual bookings must be verified in your Supabase project using `TESTING-CHECKLIST.md`.
+
+## Restore original showcase hotels and offers
+
+After running `supabase-consolidated-migration.sql`, run `restore-hotels-and-offers.sql` in the Supabase SQL Editor. It is idempotent and non-destructive. It restores the six original showcase properties, their room types and amenity links, and their original 10–25% offers. Hotel offers are stored in Supabase and applied by the secure booking RPC before StayCoins redemption.
