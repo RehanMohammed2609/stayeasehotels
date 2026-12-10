@@ -57,7 +57,7 @@ UPDATE public.profiles p
 SET role = 'admin'
 FROM auth.users u
 WHERE u.id = p.id
-  AND LOWER(u.email) = LOWER('REPLACE_WITH_ADMIN_ACCOUNT_EMAIL');
+  AND LOWER(u.email) = LOWER('rishit11105@gmail.com');
 
 -- Demote any other account previously marked admin; this account alone remains admin.
 UPDATE public.profiles p
@@ -65,7 +65,7 @@ SET role = 'customer'
 FROM auth.users u
 WHERE u.id = p.id
   AND p.role = 'admin'
-  AND LOWER(u.email) <> LOWER('REPLACE_WITH_ADMIN_ACCOUNT_EMAIL');
+  AND LOWER(u.email) <> LOWER('rishit11105@gmail.com');
 
 -- Only an administrator should approve owners by setting role='hotel_owner'.
 -- The hotel's owner_name must match the approved profile full_name.

@@ -7,14 +7,38 @@ const demoHotels = [
 {id:6,name:"Coral Bay Palace",location:"Kochi, Kerala",category:"Luxury",rating:4.6,price:4600,discount:18,description:"A waterfront stay blending modern comfort with Kerala-inspired hospitality and cuisine.",image:"https://images.unsplash.com/photo-1582719508461-905c673771fd?w=900",images:["https://images.unsplash.com/photo-1582719508461-905c673771fd?w=1000","https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800","https://images.unsplash.com/photo-1578774204375-826dc5d996ed?w=800"],amenities:["Waterfront view","Pool","Restaurant","Spa"],rooms:[{name:"1 Bedroom",price:4600},{name:"2 Bedroom",price:6900},{name:"3 Bedroom",price:9300},{name:"4 Bedroom Suite",price:12200}]}
 ];
 let supabaseClient=null;
-async function initSupabase(){if(window.SUPABASE_URL&&window.SUPABASE_ANON_KEY&&!window.SUPABASE_URL.includes("YOUR_")&&window.supabase){supabaseClient=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);}}
+async function initSupabase(){
+ if(window.SUPABASE_URL&&window.SUPABASE_ANON_KEY&&!window.SUPABASE_URL.includes("YOUR_")&&window.supabase){
+  supabaseClient=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+  const {data:{session}}=await supabaseClient.auth.getSession();
+  if(session?.user){
+   const {data:profile}=await supabaseClient.from("profiles").select("full_name,role").eq("id",session.user.id).maybeSingle();
+   localStorage.setItem("stayease_user",JSON.stringify({id:session.user.id,email:session.user.email,name:profile?.full_name||session.user.user_metadata?.full_name||session.user.email.split("@")[0],role:profile?.role||"customer"}));
+  }else localStorage.removeItem("stayease_user");
+ }
+}
 function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
 function toast(msg){const el=document.querySelector("#toast");if(el){el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2800)}}
-function currentUser(){return JSON.parse(localStorage.getItem("stayease_user")||"null")}
+function currentUser(){try{return JSON.parse(localStorage.getItem("stayease_user")||"null")}catch{return null}}
 function setUser(u){if(u)localStorage.setItem("stayease_user",JSON.stringify(u));else localStorage.removeItem("stayease_user");renderNav()}
-function renderNav(){const user=currentUser();document.querySelectorAll("[data-auth-area]").forEach(el=>{el.innerHTML=user?`<a class="btn secondary small" href="settings.html">Hi, ${escapeHtml(user.name||user.email.split("@")[0])}</a><button class="btn small" onclick="signOut()">Sign out</button>`:`<a class="btn secondary small" href="auth.html">Sign in</a><a class="btn small" href="auth.html?mode=signup">Sign up</a>`})}
+async function renderNav(){
+ let user=currentUser(),role=user?.role||"customer";
+ if(supabaseClient){
+  const {data:{user:authUser}}=await supabaseClient.auth.getUser();
+  if(authUser){
+   const {data:profile}=await supabaseClient.from("profiles").select("full_name,role").eq("id",authUser.id).maybeSingle();
+   role=profile?.role||"customer";
+   user={id:authUser.id,email:authUser.email,name:profile?.full_name||authUser.user_metadata?.full_name||authUser.email.split("@")[0],role};
+   localStorage.setItem("stayease_user",JSON.stringify(user));
+  }else{user=null;localStorage.removeItem("stayease_user");}
+ }
+ document.querySelectorAll("[data-auth-area]").forEach(el=>{
+  const roleLink=user&&(role==="admin"||role==="hotel_owner")?`<a class="btn secondary small" href="owner.html">${role==="admin"?"Admin dashboard":"Owner dashboard"}</a>`:"";
+  el.innerHTML=user?`${roleLink}<a class="btn secondary small" href="settings.html">Hi, ${escapeHtml(user.name||user.email.split("@")[0])}</a><button class="btn small" onclick="signOut()">Sign out</button>`:`<a class="btn secondary small" href="auth.html">Sign in</a><a class="btn small" href="auth.html?mode=signup">Sign up</a>`;
+ });
+}
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function signOut(){if(supabaseClient)await supabaseClient.auth.signOut();setUser(null);toast("You have signed out.");setTimeout(()=>location.href="index.html",500)}
+async function signOut(){if(supabaseClient)await supabaseClient.auth.signOut();setUser(null);toast("You have signed out.");setTimeout(()=>location.href="index.html",300)}
 function hotelById(id){return demoHotels.find(h=>h.id===Number(id))||demoHotels[0]}
 function hotelCard(h){return `<article class="hotel-card"><a href="hotel.html?id=${h.id}"><img src="${h.image}" alt="${escapeHtml(h.name)}"></a><div class="card-body"><span class="tag">${escapeHtml(h.category)}</span><div class="card-title">${escapeHtml(h.name)}</div><div class="muted">⌖ ${escapeHtml(h.location)}</div><div class="rating" style="margin-top:10px">★ ${h.rating} <span class="muted">· Guest rating</span></div><div class="card-bottom"><div><div class="price">${money(Math.round(h.price*(1-h.discount/100)))}</div><small class="muted">per night · <s>${money(h.price)}</s></small></div><a class="btn small" href="hotel.html?id=${h.id}">View hotel</a></div></div></article>`}
 function renderCards(target,items){const el=document.querySelector(target);if(el)el.innerHTML=items.map(hotelCard).join("")}
@@ -26,8 +50,39 @@ function renderBookings(){const user=currentUser();const list=JSON.parse(localSt
 function markCompleted(id){const list=JSON.parse(localStorage.getItem("stayease_bookings")||"[]");const b=list.find(x=>x.id===id);if(b)b.status="Completed";localStorage.setItem("stayease_bookings",JSON.stringify(list));renderBookings();toast("Stay marked completed for this demo.")}
 function submitReview(id){const list=JSON.parse(localStorage.getItem("stayease_bookings")||"[]");const b=list.find(x=>x.id===id);if(!b||b.status!=="Completed"){toast("Only completed stays can be reviewed.");return}const rating=Number(document.querySelector("#stars-"+id).value),body=document.querySelector("#review-"+id).value.trim();if(!body){toast("Please write a short review.");return}const reviews=JSON.parse(localStorage.getItem("stayease_reviews")||"[]");reviews.push({bookingId:id,hotelId:b.hotelId,hotelName:b.hotelName,rating,body,author:currentUser()?.name||"Guest"});localStorage.setItem("stayease_reviews",JSON.stringify(reviews));b.reviewed=true;localStorage.setItem("stayease_bookings",JSON.stringify(list));renderBookings();toast("Review submitted. Thank you!")}
 function renderSettings(){const u=currentUser();if(!u){location.href="auth.html";return}const name=document.querySelector("#profile-name"),email=document.querySelector("#profile-email");if(name)name.value=u.name||"";if(email)email.value=u.email||"";document.querySelector("#profile-form")?.addEventListener("submit",e=>{e.preventDefault();u.name=name.value;setUser(u);toast("Profile updated.")})}
-async function handleAuth(){const form=document.querySelector("#auth-form");if(!form)return;const params=new URLSearchParams(location.search);const signup=params.get("mode")==="signup";document.querySelector("#auth-title").textContent=signup?"Create your account":"Welcome back";document.querySelector("#auth-subtitle").textContent=signup?"Start planning your next stay.":"Sign in to manage your reservations.";document.querySelector("#name-wrap").style.display=signup?"block":"none";const roleWrap=document.querySelector('#role-wrap');if(roleWrap)roleWrap.style.display=signup?'block':'none';document.querySelector("#auth-switch").innerHTML=signup?'Already have an account? <a href="auth.html">Sign in</a>':'New to StayEase? <a href="auth.html?mode=signup">Create an account</a>';form.addEventListener("submit",async e=>{e.preventDefault();const email=document.querySelector("#email").value,password=document.querySelector("#password").value,name=document.querySelector("#name").value;if(supabaseClient){let result;if(signup)result=await supabaseClient.auth.signUp({email,password,options:{data:{full_name:name,requested_role:document.querySelector('#requested-role')?.value||'customer'}}});else result=await supabaseClient.auth.signInWithPassword({email,password});if(result.error){toast(result.error.message);return}const u=result.data.user;setUser({email:u.email,name:u.user_metadata?.full_name||name||email.split("@")[0]});toast(signup?"Account created. Check your email if confirmation is enabled.":"Signed in.");}else{setUser({email,name:name||email.split("@")[0]});toast("Demo sign-in successful. Configure Supabase for real authentication.");}const next=params.get("next");setTimeout(()=>location.href=next||"index.html",700)})}
-document.addEventListener("DOMContentLoaded",async()=>{await initSupabase();renderNav();const page=document.body.dataset.page;if(page==="home")renderCards("#featured-hotels",demoHotels.slice(0,3));if(page==="hotels")await renderHotelsPage();if(page==="hotel")await renderHotelDetail();if(page==="bookings")await renderBookings();if(page==="settings")renderSettings();if(page==="auth")handleAuth();if(page==="community")await renderCommunity();if(page==="owner"){if(supabaseClient)await renderOwnerDashboard();else document.querySelector("#owner-access-note").textContent="Configure Supabase to use the Hotel Owner Dashboard.";}});
+async function handleAuth(){
+ const form=document.querySelector("#auth-form");if(!form)return;
+ const params=new URLSearchParams(location.search),signup=params.get("mode")==="signup";
+ document.querySelector("#auth-title").textContent=signup?"Create your account":"Welcome back";
+ document.querySelector("#auth-subtitle").textContent=signup?"Start planning your next stay.":"Sign in to manage your reservations.";
+ document.querySelector("#name-wrap").style.display=signup?"block":"none";
+ const roleWrap=document.querySelector('#role-wrap');if(roleWrap)roleWrap.style.display=signup?'block':'none';
+ document.querySelector("#auth-switch").innerHTML=signup?'Already have an account? <a href="auth.html">Sign in</a>':'New to StayEase? <a href="auth.html?mode=signup">Create an account</a>';
+ form.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const email=document.querySelector("#email").value.trim(),password=document.querySelector("#password").value,name=document.querySelector("#name").value.trim();
+  if(!supabaseClient){toast("Supabase is not configured. Add your project URL and anon key in assets/config.js.");return;}
+  const result=signup
+   ?await supabaseClient.auth.signUp({email,password,options:{data:{full_name:name,requested_role:"customer"}}})
+   :await supabaseClient.auth.signInWithPassword({email,password});
+  if(result.error){toast(result.error.message);return;}
+  const authUser=result.data.user;
+  if(!authUser){toast("Check your email to confirm your account, then sign in.");return;}
+  let {data:profile,error:profileError}=await supabaseClient.from("profiles").select("id,full_name,role,staycoins").eq("id",authUser.id).maybeSingle();
+  if(profileError){toast("Could not load account permissions: "+profileError.message);return;}
+  if(!profile&&signup){
+   const created=await supabaseClient.from("profiles").insert({id:authUser.id,full_name:name,role:"customer",requested_role:"customer"}).select().single();
+   if(created.error){toast("Account created, but profile setup failed: "+created.error.message);return;}
+   profile=created.data;
+  }
+  if(!profile){toast("Your Supabase profile is missing. Run the profile repair SQL, then sign in again.");return;}
+  setUser({id:authUser.id,email:authUser.email,name:profile.full_name||authUser.user_metadata?.full_name||email.split("@")[0],role:profile.role});
+  toast(signup?"Account created.":"Signed in successfully.");
+  const destination=params.get("next")||(profile.role==="admin"||profile.role==="hotel_owner"?"owner.html":"index.html");
+  setTimeout(()=>location.href=destination,500);
+ });
+}
+document.addEventListener("DOMContentLoaded",async()=>{await initSupabase();await renderNav();const page=document.body.dataset.page;if(page==="home")renderCards("#featured-hotels",demoHotels.slice(0,3));if(page==="hotels")await renderHotelsPage();if(page==="hotel")await renderHotelDetail();if(page==="bookings")await renderBookings();if(page==="settings")renderSettings();if(page==="auth")handleAuth();if(page==="community")await renderCommunity();if(page==="owner"){if(supabaseClient)await renderOwnerDashboard();else document.querySelector("#owner-access-note").textContent="Configure Supabase to use the Hotel Owner Dashboard.";}});
 
 // --- StayEase Community, live chat and StayCoins ---
 const prohibitedTerms = /\b(fuck|shit|bitch|asshole|bastard|cunt)\b/i;

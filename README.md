@@ -29,3 +29,11 @@ Eligible community messages award 1 StayCoin per 10 visible messages. At booking
 
 ## Render deployment
 Create a Static Site, connect the repository, leave the build command blank and set the publish directory to `.`. Configure Supabase Auth redirect URLs for your deployed domain.
+
+## Navigation and account-role repair
+- Community is linked in the navigation on every page.
+- The app restores the Supabase session on page load and reads the role from `public.profiles`; localStorage is only a display cache.
+- The migration now targets `rishit11105@gmail.com` as the sole showcase admin.
+- If necessary, run `admin-role-repair.sql` after confirming this email exists in Authentication > Users.
+- Preserve your existing Supabase URL and anon key in `assets/config.js` when replacing files.
+- Live testing still requires your own Supabase project and cannot be verified from this ZIP alone.
