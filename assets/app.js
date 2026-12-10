@@ -76,7 +76,48 @@ async function handleAuth(){
   setTimeout(()=>location.href=destination,500);
  });
 }
-document.addEventListener("DOMContentLoaded",async()=>{await initSupabase();await renderNav();const page=document.body.dataset.page;if(page==="home")await renderHomePage();if(page==="hotels")await renderHotelsPage();if(page==="hotel")await renderHotelDetail();if(page==="bookings")await renderBookings();if(page==="settings")renderSettings();if(page==="auth")handleAuth();if(page==="community")await renderCommunity();if(page==="owner"){if(supabaseClient)await renderOwnerDashboard();else document.querySelector("#owner-access-note").textContent="Configure Supabase to use the Hotel Owner Dashboard.";}});
+async function renderHomeHotels() {
+    let hotels = demoHotels.slice(0, 3);
+
+    if (supabaseClient) {
+        const { data, error } = await supabaseClient
+            .from("hotels")
+            .select(`
+                id,
+                name,
+                location,
+                category,
+                description,
+                image_url,
+                rating,
+                room_types(name, price_per_night)
+            `)
+            .eq("published", true);
+
+        if (!error && data?.length) {
+            hotels = data
+                .filter(h => h.room_types?.length)
+                .map(h => ({
+                    id: h.id,
+                    name: h.name,
+                    location: h.location,
+                    category: h.category,
+                    rating: Number(h.rating || 0),
+                    price: Math.min(
+                        ...h.room_types.map(r => Number(r.price_per_night))
+                    ),
+                    discount: 0,
+                    image: h.image_url ||
+                        "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=900"
+                }));
+        } else if (error) {
+            console.error("Homepage hotel loading error:", error);
+        }
+    }
+
+    renderCards("#featured-hotels", hotels);
+}
+document.addEventListener("DOMContentLoaded",async()=>{await initSupabase();await renderNav();const page=document.body.dataset.page;if(page==="home")await renderHomeHotels();if(page==="hotels")await renderHotelsPage();if(page==="hotel")await renderHotelDetail();if(page==="bookings")await renderBookings();if(page==="settings")renderSettings();if(page==="auth")handleAuth();if(page==="community")await renderCommunity();if(page==="owner"){if(supabaseClient)await renderOwnerDashboard();else document.querySelector("#owner-access-note").textContent="Configure Supabase to use the Hotel Owner Dashboard.";}});
 
 // --- StayEase Community, live chat and StayCoins ---
 const prohibitedTerms = /\b(fuck|shit|bitch|asshole|bastard|cunt)\b/i;
