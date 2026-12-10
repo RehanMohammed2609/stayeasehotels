@@ -1,3 +1,5 @@
+-- DEPRECATED: Admin role assignment is included in supabase-consolidated-migration.sql.
+-- This older standalone script is retained for historical reference only.
 -- STAYEASE ADMIN ROLE REPAIR
 -- Run after the base schema. This grants admin only to the specified account.
 DO $$

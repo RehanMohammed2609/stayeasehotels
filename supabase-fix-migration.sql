@@ -1,3 +1,5 @@
+-- DEPRECATED: Superseded by supabase-consolidated-migration.sql. Do not run both.
+-- This older follow-up migration is retained for historical reference only.
 
 -- ============================================================
 -- STAYEASE FOLLOW-UP FIXES: OWNER NAME MATCH, SHOWCASE ADMIN,
